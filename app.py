@@ -1,15 +1,82 @@
 import streamlit as st
 import matplotlib.pyplot as plt
 
-from finance_logic import analyze_finances, generate_ai_advice, project_wealth_growth
+from finance_logic import (
+    analyze_finances,
+    generate_ai_advice,
+    project_wealth_growth,
+    train_risk_classifier,
+    predict_financial_risk,
+)
 from visualizer import plot_expense_pie, plot_50_30_20_comparison, plot_wealth_projection
 from data_manager import save_budget_record, load_budget_records
 
 HISTORY_FILE = "finance_history.csv"
 
 st.set_page_config(page_title="AI Personal Finance Advisor", layout="wide")
-st.title("AI-Powered Personal Finance Advisor")
-st.caption("Smart 50/30/20 Budget Analysis, Financial Health Scoring & Wealth Projection")
+
+# ---------------- CUSTOM CSS STYLING ----------------
+st.markdown(
+    """
+    <style>
+    .hero-box {
+        background: linear-gradient(135deg, #1e293b 0%, #0f766e 100%);
+        padding: 24px 28px;
+        border-radius: 16px;
+        color: white;
+        margin-bottom: 20px;
+    }
+    .hero-box h1 {
+        color: white;
+        margin: 0;
+        font-size: 2rem;
+    }
+    .hero-box p {
+        color: #cbd5e1;
+        margin: 6px 0 0 0;
+        font-size: 1rem;
+    }
+    .risk-card {
+        border-radius: 14px;
+        padding: 18px 22px;
+        color: white;
+        margin-bottom: 18px;
+    }
+    .risk-card h3 {
+        color: white;
+        margin: 0 0 6px 0;
+    }
+    .score-bar-bg {
+        background: rgba(255, 255, 255, 0.25);
+        height: 10px;
+        border-radius: 8px;
+        margin-top: 10px;
+    }
+    .score-bar-fill {
+        background: #ffffff;
+        height: 10px;
+        border-radius: 8px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_resource
+def get_ml_model():
+    return train_risk_classifier()
+
+
+st.markdown(
+    """
+    <div class="hero-box">
+        <h1>AI-Powered Personal Finance Advisor</h1>
+        <p>Machine Learning Risk Classification, 50/30/20 Budget Analytics & SIP Wealth Projection</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ---------------- SIDEBAR INPUTS ----------------
 st.sidebar.header("Monthly Financial Inputs (Rs.)")
@@ -31,17 +98,42 @@ wants_dict = {
     "Other Wants": st.sidebar.number_input("Other Wants", min_value=0, value=1500, step=500),
 }
 
-# Run analysis
+# Run analysis & ML prediction
 summary = analyze_finances(income, needs_dict, wants_dict)
 advice_list = generate_ai_advice(summary, needs_dict, wants_dict)
 all_expenses = {**needs_dict, **wants_dict}
+
+ml_model = get_ml_model()
+risk_label, risk_conf = predict_financial_risk(ml_model, summary)
+
+# ---------------- ML RISK BANNER ----------------
+risk_colors = {
+    "Low Risk": ("#047857", "Healthy financial profile. Your savings and spending ratios are well balanced."),
+    "Moderate Risk": ("#b45309", "Watch out. Your discretionary or fixed expenses are slightly above ideal limits."),
+    "High Risk": ("#be123c", "Critical financial stress detected. Immediate expense reduction is recommended."),
+}
+bg_color, risk_tip = risk_colors[risk_label]
+
+st.markdown(
+    f"""
+    <div class="risk-card" style="background:{bg_color};">
+        <h3>ML Risk Verdict: {risk_label} (Confidence: {risk_conf}%)</h3>
+        <div>{risk_tip}</div>
+        <div class="score-bar-bg">
+            <div class="score-bar-fill" style="width:{summary['health_score']}%;"></div>
+        </div>
+        <div style="margin-top:6px; font-size:0.9rem;">Financial Health Score: <b>{summary['health_score']} / 100</b></div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ---------------- TOP KPI METRICS ----------------
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Monthly Income", f"Rs. {summary['income']:,.0f}")
 c2.metric("Total Expenses", f"Rs. {summary['total_expenses']:,.0f}")
 c3.metric("Net Savings", f"Rs. {summary['savings']:,.0f}", f"{summary['savings_pct']}%")
-c4.metric("Financial Health Score", f"{summary['health_score']} / 100")
+c4.metric("6-Month Emergency Fund", f"Rs. {summary['emergency_fund_target']:,.0f}")
 
 st.divider()
 
@@ -70,8 +162,6 @@ with tab1:
             st.success(msg)
         else:
             st.info(msg)
-
-    st.caption(f"Recommended 6-Month Emergency Fund Target: Rs. {summary['emergency_fund_target']:,.0f}")
 
 with tab2:
     st.subheader("Future Wealth & SIP Growth Predictor")
@@ -102,11 +192,12 @@ with tab3:
     report_lines = [
         "AI-POWERED PERSONAL FINANCE ADVISORY REPORT",
         "=" * 48,
+        f"ML Risk Classification: {risk_label} ({risk_conf}% confidence)",
+        f"Financial Health Score: {summary['health_score']} / 100",
         f"Monthly Income        : Rs. {summary['income']:,.0f}",
         f"Total Needs           : Rs. {summary['total_needs']:,.0f} ({summary['needs_pct']}%)",
         f"Total Wants           : Rs. {summary['total_wants']:,.0f} ({summary['wants_pct']}%)",
         f"Net Monthly Savings   : Rs. {summary['savings']:,.0f} ({summary['savings_pct']}%)",
-        f"Financial Health Score: {summary['health_score']} / 100",
         f"6-Month Emergency Fund: Rs. {summary['emergency_fund_target']:,.0f}",
         "",
         "AI Recommendations:",

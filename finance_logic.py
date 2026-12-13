@@ -1,4 +1,7 @@
 import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 
 def analyze_finances(income, needs_dict, wants_dict):
@@ -16,12 +19,11 @@ def analyze_finances(income, needs_dict, wants_dict):
 
     if income > 0:
         breakdown = np.array([total_needs, total_wants, max(savings, 0.0)])
-        pcts = (breakdown / income) * 100.0  # NumPy vectorized calculation
+        pcts = (breakdown / income) * 100.0
         needs_pct, wants_pct, savings_pct = float(pcts[0]), float(pcts[1]), float(pcts[2])
     else:
         needs_pct, wants_pct, savings_pct = 0.0, 0.0, 0.0
 
-    # Financial Health Score calculation (0 to 100)
     score = 100.0
     if savings < 0:
         score -= 40.0
@@ -48,6 +50,56 @@ def analyze_finances(income, needs_dict, wants_dict):
     }
 
 
+def train_risk_classifier():
+    """
+    Trains a Logistic Regression ML model on 300 synthetic financial profiles
+    using 3 features: [needs_pct, wants_pct, savings_pct].
+    Classes: 'Low Risk', 'Moderate Risk', 'High Risk'.
+    """
+    rng = np.random.default_rng(42)
+    X, y = [], []
+
+    # 100 Low Risk profiles (Healthy savings >= 20%, controlled spending)
+    for _ in range(100):
+        needs = rng.uniform(25, 50)
+        wants = rng.uniform(10, 30)
+        savings = max(0.0, 100.0 - needs - wants)
+        if savings >= 20:
+            X.append([needs, wants, savings])
+            y.append("Low Risk")
+
+    # 100 Moderate Risk profiles (Borderline savings 8%-20%)
+    for _ in range(100):
+        needs = rng.uniform(45, 65)
+        wants = rng.uniform(25, 40)
+        savings = max(0.0, 100.0 - needs - wants)
+        X.append([needs, wants, savings])
+        y.append("Moderate Risk")
+
+    # 100 High Risk profiles (Very low savings < 10% or overspending)
+    for _ in range(100):
+        needs = rng.uniform(55, 85)
+        wants = rng.uniform(25, 55)
+        savings = max(0.0, 100.0 - needs - wants)
+        X.append([needs, wants, savings])
+        y.append("High Risk")
+
+    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=500))
+    model.fit(np.array(X), np.array(y))
+    return model
+
+
+def predict_financial_risk(model, summary):
+    """
+    Uses the trained ML model to predict financial risk level and confidence.
+    """
+    features = np.array([[summary["needs_pct"], summary["wants_pct"], summary["savings_pct"]]])
+    pred_label = model.predict(features)[0]
+    probs = model.predict_proba(features)[0]
+    confidence = float(np.max(probs)) * 100.0
+    return pred_label, round(confidence, 1)
+
+
 def generate_ai_advice(summary, needs_dict, wants_dict):
     """
     Rule-based AI Expert System that evaluates spending patterns
@@ -57,7 +109,6 @@ def generate_ai_advice(summary, needs_dict, wants_dict):
     all_expenses = {**needs_dict, **wants_dict}
     non_zero = {k: v for k, v in all_expenses.items() if v > 0}
 
-    # 1. Deficit check
     if summary["savings"] < 0:
         deficit = abs(summary["savings"])
         advice.append((
@@ -66,7 +117,6 @@ def generate_ai_advice(summary, needs_dict, wants_dict):
             "Cut down non-essential spending immediately.",
         ))
 
-    # 2. Needs check (Ideal <= 50%)
     if summary["needs_pct"] > 50:
         excess = summary["total_needs"] - (0.50 * summary["income"])
         advice.append((
@@ -80,7 +130,6 @@ def generate_ai_advice(summary, needs_dict, wants_dict):
             f"Essential Costs Under Control ({summary['needs_pct']}%): Well within the ideal 50% limit.",
         ))
 
-    # 3. Wants check (Ideal <= 30%)
     if summary["wants_pct"] > 30:
         excess = summary["total_wants"] - (0.30 * summary["income"])
         advice.append((
@@ -94,7 +143,6 @@ def generate_ai_advice(summary, needs_dict, wants_dict):
             f"Discretionary Spending Balanced ({summary['wants_pct']}%): Within the healthy 30% limit.",
         ))
 
-    # 4. Savings check (Ideal >= 20%)
     if summary["savings_pct"] >= 20:
         advice.append((
             "success",
@@ -109,7 +157,6 @@ def generate_ai_advice(summary, needs_dict, wants_dict):
             "to reach the recommended 20% target.",
         ))
 
-    # 5. Top expense category insight
     if non_zero:
         top_cat = max(non_zero, key=non_zero.get)
         top_amt = non_zero[top_cat]
