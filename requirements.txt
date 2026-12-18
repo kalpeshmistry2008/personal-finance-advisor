@@ -1,4 +1,6 @@
-streamlit
+flask
+gunicorn
 numpy
+pandas
 matplotlib
 scikit-learn

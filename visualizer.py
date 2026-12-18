@@ -65,3 +65,41 @@ def plot_wealth_projection(years_arr, invested_arr, wealth_arr):
     ax.grid(True, linestyle="--", alpha=0.5)
     plt.tight_layout()
     return fig
+
+def plot_confusion_matrix(cm, labels):
+    """Plots the ML model's Confusion Matrix heatmap."""
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    im = ax.imshow(cm, cmap="Blues")
+
+    ax.set_xticks(np.arange(len(labels)))
+    ax.set_yticks(np.arange(len(labels)))
+    ax.set_xticklabels(labels)
+    ax.set_yticklabels(labels)
+    ax.set_xlabel("Predicted Label")
+    ax.set_ylabel("Actual Label")
+    ax.set_title("Confusion Matrix (20% Test Set)", fontweight="bold")
+
+    thresh = cm.max() / 2.0
+    for i in range(cm.shape[0]):
+        for j in range(cm.shape[1]):
+            color = "white" if cm[i, j] > thresh else "black"
+            ax.text(j, i, f"{cm[i, j]:,}", ha="center", va="center", color=color, fontweight="bold")
+
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    plt.tight_layout()
+    return fig
+
+
+def plot_feature_importance(feature_importance_dict):
+    """Plots a horizontal bar chart of Random Forest feature importances."""
+    sorted_items = sorted(feature_importance_dict.items(), key=lambda x: x[1])
+    names = [item[0].replace("_Pct", " (%)").replace("_", " ") for item in sorted_items]
+    values = [item[1] * 100.0 for item in sorted_items]
+
+    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    ax.barh(names, values, color="#0f766e")
+    ax.set_xlabel("Importance (%)")
+    ax.set_title("Random Forest Feature Importance", fontweight="bold")
+    ax.grid(axis="x", linestyle="--", alpha=0.5)
+    plt.tight_layout()
+    return fig
