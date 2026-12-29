@@ -576,6 +576,50 @@
         <div class="chart-card"><img src="data:image/png;base64,{{ cm_img }}" alt="Confusion Matrix" /></div>
         <div class="chart-card"><img src="data:image/png;base64,{{ fi_img }}" alt="Feature Importance" /></div>
       </div>
+      <div class="card" style="margin-bottom: 18px;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 6px;">Data Cleaning &amp; Preprocessing Summary (Before vs. After)</h3>
+        <p style="font-size: 0.84rem; color: #64748b; margin-bottom: 10px;">
+          Automated audit, column pruning, ratio normalization, and 1.5&times;IQR outlier capping applied before model training.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Preprocessing Step</th>
+                <th>Before (Raw Dataset)</th>
+                <th>After (Cleaned Pipeline)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Feature Pruning &amp; Selection</strong></td>
+                <td>{{ ml_bundle.cleaning.raw_cols }} raw columns (including text &amp; redundant fields)</td>
+                <td>Dropped {{ ml_bundle.cleaning.dropped_cols }} columns &rarr; {{ ml_bundle.cleaning.engineered_features }} engineered ML features</td>
+              </tr>
+              <tr>
+                <td><strong>Missing Values &amp; Duplicates</strong></td>
+                <td>{{ ml_bundle.cleaning.raw_missing }} nulls, {{ ml_bundle.cleaning.raw_duplicates }} duplicates scanned</td>
+                <td>{{ ml_bundle.cleaning.clean_missing }} nulls (median/mode imputation + deduplication pipeline)</td>
+              </tr>
+              <tr>
+                <td><strong>IQR Outlier Capping (Income)</strong></td>
+                <td>{{ "{:,}".format(ml_bundle.cleaning.raw_income_outliers) }} outliers (Max Rs. {{ "{:,.0f}".format(ml_bundle.cleaning.raw_income_max) }})</td>
+                <td>{{ "{:,}".format(ml_bundle.cleaning.outliers_capped) }} outliers capped via 1.5&times;IQR (Max Rs. {{ "{:,.0f}".format(ml_bundle.cleaning.capped_income_max) }})</td>
+              </tr>
+              <tr>
+                <td><strong>Expense Scale Normalization</strong></td>
+                <td>{{ "{:,}".format(ml_bundle.cleaning.raw_rent_outliers) }} Rent &amp; {{ "{:,}".format(ml_bundle.cleaning.raw_loan_outliers) }} Loan monetary outliers</td>
+                <td>Converted 11 raw Rs. expenses into scale-invariant % of Income ratios</td>
+              </tr>
+              <tr>
+                <td><strong>Deficit Anomaly Audit</strong></td>
+                <td>{{ ml_bundle.cleaning.neg_disposable }} rows with negative Disposable Income</td>
+                <td>Verified &amp; retained as critical High-Risk financial stress cases</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <div class="card">
         <h3 style="font-size: 1.1rem;">Kaggle Dataset Preview (First 10 Rows)</h3>
